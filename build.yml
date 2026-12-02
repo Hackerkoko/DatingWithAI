@@ -1,0 +1,38 @@
+name: Build APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android scaffold
+        run: flutter create --platforms=android --org com.datingwithai --project-name dating_with_ai .
+      - name: Use app source
+        run: |
+          cp src/main.dart lib/main.dart
+          rm -rf test
+      - run: flutter pub get
+      - name: Build release APK
+        run: flutter build apk --release
+      - name: Verify APK (zip integrity + signature)
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          ls -l "$APK"
+          unzip -tq "$APK"
+          AS="$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner"
+          "$AS" verify --verbose "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DatingWithAI-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
